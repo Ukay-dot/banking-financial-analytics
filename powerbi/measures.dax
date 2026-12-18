@@ -1,0 +1,153 @@
+// Power BI measures for the Banking Financial Performance model.
+//
+// How to add them: in Power BI Desktop open DAX query view, paste this whole file,
+// run it (the EVALUATE at the end returns check values), then choose
+// "Update model with changes". Every measure is created on the fact_gl table.
+//
+// These formulas implement the same definitions as sql/02_kpi_views.sql.
+// The EVALUATE output must match the "Reference values" table in
+// docs/analysis_results.md (2025 actuals by branch and for the bank).
+//
+// Building blocks such as [Profit Before Tax] do not filter the scenario, so they
+// add Actual and Budget together if used directly. Put the "... Actual",
+// "... Budget" and variance measures on report pages.
+
+DEFINE
+    // ---------------------------------------------------------------- base
+    MEASURE fact_gl[Total Amount] = SUM ( fact_gl[amount] )
+    MEASURE fact_gl[Months in Period] = COUNTROWS ( VALUES ( dim_date[month_start] ) )
+
+    // ---------------------------------------------------------------- P&L building blocks
+    MEASURE fact_gl[Interest Income] =
+        CALCULATE ( [Total Amount], dim_gl_account[report_line] = "Interest income" )
+    MEASURE fact_gl[Interest Expense] =
+        CALCULATE ( [Total Amount], dim_gl_account[report_line] = "Interest expense" )
+    MEASURE fact_gl[Net Interest Income] = [Interest Income] - [Interest Expense]
+    MEASURE fact_gl[Non-Interest Income] =
+        CALCULATE (
+            [Total Amount],
+            dim_gl_account[report_line] IN { "Fee and commission income", "Other operating income" }
+        )
+    MEASURE fact_gl[Operating Income] = [Net Interest Income] + [Non-Interest Income]
+    MEASURE fact_gl[Operating Expenses] =
+        CALCULATE ( [Total Amount], dim_gl_account[line_type] = "Operating expense" )
+    MEASURE fact_gl[Impairment] =
+        CALCULATE ( [Total Amount], dim_gl_account[line_type] = "Impairment" )
+    MEASURE fact_gl[Profit Before Tax] = [Operating Income] - [Operating Expenses] - [Impairment]
+
+    // ---------------------------------------------------------------- balance building blocks
+    // Balances are month-end stocks: never sum them across months. Average them
+    // (sum across branches per month, then average the monthly totals) or take the
+    // closing month.
+    MEASURE fact_gl[Average Earning Assets] =
+        AVERAGEX (
+            VALUES ( dim_date[month_start] ),
+            CALCULATE ( [Total Amount], dim_gl_account[report_line] IN { "Loans", "Treasury assets" } )
+        )
+    MEASURE fact_gl[Average Loans] =
+        AVERAGEX (
+            VALUES ( dim_date[month_start] ),
+            CALCULATE ( [Total Amount], dim_gl_account[report_line] = "Loans" )
+        )
+    MEASURE fact_gl[Average Deposits] =
+        AVERAGEX (
+            VALUES ( dim_date[month_start] ),
+            CALCULATE ( [Total Amount], dim_gl_account[report_line] = "Deposits" )
+        )
+    MEASURE fact_gl[Closing Loans] =
+        VAR LastMonth = MAX ( dim_date[month_start] )
+        RETURN
+            CALCULATE ( [Total Amount], dim_gl_account[report_line] = "Loans", dim_date[month_start] = LastMonth )
+    MEASURE fact_gl[Closing Deposits] =
+        VAR LastMonth = MAX ( dim_date[month_start] )
+        RETURN
+            CALCULATE ( [Total Amount], dim_gl_account[report_line] = "Deposits", dim_date[month_start] = LastMonth )
+
+    // ---------------------------------------------------------------- ratio building blocks
+    // Annualised: x 12 / months in the period. Ratios are always computed from totals
+    // at the level shown, so a bank total is never an average of branch ratios.
+    MEASURE fact_gl[Net Interest Margin] =
+        DIVIDE ( [Net Interest Income] * 12 / [Months in Period], [Average Earning Assets] )
+    MEASURE fact_gl[Yield on Earning Assets] =
+        DIVIDE ( [Interest Income] * 12 / [Months in Period], [Average Earning Assets] )
+    MEASURE fact_gl[Cost of Deposits] =
+        DIVIDE ( [Interest Expense] * 12 / [Months in Period], [Average Deposits] )
+    MEASURE fact_gl[Cost to Income Ratio] = DIVIDE ( [Operating Expenses], [Operating Income] )
+    MEASURE fact_gl[Cost of Risk] = DIVIDE ( [Impairment] * 12 / [Months in Period], [Average Loans] )
+    MEASURE fact_gl[Loan to Deposit Ratio] = DIVIDE ( [Closing Loans], [Closing Deposits] )
+
+    // ---------------------------------------------------------------- report measures: actual vs budget
+    MEASURE fact_gl[PBT Actual] = CALCULATE ( [Profit Before Tax], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[PBT Budget] = CALCULATE ( [Profit Before Tax], fact_gl[scenario] = "Budget" )
+    MEASURE fact_gl[PBT Variance] = [PBT Actual] - [PBT Budget]
+    MEASURE fact_gl[PBT Variance %] = DIVIDE ( [PBT Variance], ABS ( [PBT Budget] ) )
+
+    MEASURE fact_gl[Operating Income Actual] = CALCULATE ( [Operating Income], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[Operating Expenses Actual] = CALCULATE ( [Operating Expenses], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[Operating Expenses Budget] = CALCULATE ( [Operating Expenses], fact_gl[scenario] = "Budget" )
+    MEASURE fact_gl[Operating Expenses Variance] = [Operating Expenses Actual] - [Operating Expenses Budget]
+
+    MEASURE fact_gl[NIM Actual] = CALCULATE ( [Net Interest Margin], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[NIM Budget] = CALCULATE ( [Net Interest Margin], fact_gl[scenario] = "Budget" )
+    MEASURE fact_gl[Asset Yield Actual] = CALCULATE ( [Yield on Earning Assets], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[Deposit Cost Actual] = CALCULATE ( [Cost of Deposits], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[CIR Actual] = CALCULATE ( [Cost to Income Ratio], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[CIR Budget] = CALCULATE ( [Cost to Income Ratio], fact_gl[scenario] = "Budget" )
+    MEASURE fact_gl[Cost of Risk Actual] = CALCULATE ( [Cost of Risk], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[Average Earning Assets Actual] =
+        CALCULATE ( [Average Earning Assets], fact_gl[scenario] = "Actual" )
+
+    MEASURE fact_gl[Closing Loans Actual] = CALCULATE ( [Closing Loans], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[Closing Deposits Actual] = CALCULATE ( [Closing Deposits], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[Closing Deposits Budget] = CALCULATE ( [Closing Deposits], fact_gl[scenario] = "Budget" )
+    MEASURE fact_gl[LDR Actual] = CALCULATE ( [Loan to Deposit Ratio], fact_gl[scenario] = "Actual" )
+
+    // Year-on-year growth. Needs dim_date marked as a date table.
+    MEASURE fact_gl[Closing Loans PY] = CALCULATE ( [Closing Loans Actual], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+    MEASURE fact_gl[Closing Deposits PY] =
+        CALCULATE ( [Closing Deposits Actual], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+    MEASURE fact_gl[Loan Growth YoY] =
+        DIVIDE ( [Closing Loans Actual] - [Closing Loans PY], [Closing Loans PY] )
+    MEASURE fact_gl[Deposit Growth YoY] =
+        DIVIDE ( [Closing Deposits Actual] - [Closing Deposits PY], [Closing Deposits PY] )
+    MEASURE fact_gl[Deposit Growth Budget] =
+        DIVIDE ( [Closing Deposits Budget] - [Closing Deposits PY], [Closing Deposits PY] )
+
+    // ---------------------------------------------------------------- line-level variance (matrix, waterfall, heatmap)
+    MEASURE fact_gl[Actual] = CALCULATE ( [Total Amount], fact_gl[scenario] = "Actual" )
+    MEASURE fact_gl[Budget] = CALCULATE ( [Total Amount], fact_gl[scenario] = "Budget" )
+    MEASURE fact_gl[Variance] = [Actual] - [Budget]
+    // Effect of each line's variance on profit: income above budget helps, costs above budget hurt.
+    // Balance-sheet lines return blank. Over all P&L lines it equals [PBT Variance].
+    MEASURE fact_gl[Impact on Profit] =
+        SUMX (
+            VALUES ( dim_gl_account[line_type] ),
+            SWITCH (
+                dim_gl_account[line_type],
+                "Income", [Variance],
+                "Interest expense", - [Variance],
+                "Operating expense", - [Variance],
+                "Impairment", - [Variance]
+            )
+        )
+    // Conditional-formatting colour: blue when the variance helps profit, red when it hurts.
+    MEASURE fact_gl[Impact Colour] = IF ( [Impact on Profit] < 0, "#dc3c3d", "#257de0" )
+    MEASURE fact_gl[PBT Variance Colour] = IF ( [PBT Variance] < 0, "#dc3c3d", "#257de0" )
+
+// ---------------------------------------------------------------- check values
+// Compare with "Reference values for checking the Power BI measures" in docs/analysis_results.md.
+EVALUATE
+SUMMARIZECOLUMNS (
+    ROLLUPADDISSUBTOTAL ( dim_branch[branch_name], "Is Bank Total" ),
+    TREATAS ( { 2025 }, dim_date[year] ),
+    "Net Interest Income", CALCULATE ( [Net Interest Income], fact_gl[scenario] = "Actual" ),
+    "Operating Income", [Operating Income Actual],
+    "Operating Expenses", [Operating Expenses Actual],
+    "PBT Actual", [PBT Actual],
+    "NIM", [NIM Actual],
+    "Cost to Income", [CIR Actual],
+    "Cost of Risk", [Cost of Risk Actual],
+    "Closing Loans", [Closing Loans Actual],
+    "Closing Deposits", [Closing Deposits Actual]
+)
+ORDER BY [Is Bank Total], dim_branch[branch_name]
