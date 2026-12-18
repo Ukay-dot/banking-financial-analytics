@@ -1,0 +1,35 @@
+{
+  "note": "Scenarios deliberately built into the synthetic data.",
+  "scenarios": [
+    {
+      "id": "deposit_repricing",
+      "branch": "all",
+      "description": "Deposit rates rise in steps from Feb to Jun 2025 (term +3.0 pts, savings +1.5 pts, treasury yield +1.0 pt). Loan yields only follow from Aug to Oct 2025 (+1.5 pts). The budget assumed flat rates."
+    },
+    {
+      "id": "lease_renewal",
+      "branch": "BR002",
+      "description": "Harbour Road rent rises 60% from Apr 2025. Not budgeted."
+    },
+    {
+      "id": "it_project",
+      "branch": "all",
+      "description": "Technology costs are 50% above normal in Jul-Sep 2025. Not budgeted."
+    },
+    {
+      "id": "deposit_growth",
+      "branch": "BR008",
+      "description": "University Park savings deposits grow 4% a month in 2025 against a budget of 1.5%."
+    },
+    {
+      "id": "small_branch",
+      "branch": "BR007",
+      "description": "Airport Plaza has a fraction of other branches' business but similar fixed costs and a rent premium."
+    },
+    {
+      "id": "credit_deterioration",
+      "branch": "BR004",
+      "description": "Riverside SME loan impairment rate triples from Jul 2025. Not budgeted."
+    }
+  ]
+}

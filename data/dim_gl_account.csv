@@ -1,0 +1,24 @@
+gl_account_code,gl_account_name,statement,report_line,line_type,line_order
+1010,Loans - personal,BS,Loans,Asset,1
+1020,Loans - SME,BS,Loans,Asset,1
+1110,Treasury placements,BS,Treasury assets,Asset,2
+2010,Deposits - current accounts,BS,Deposits,Liability,3
+2020,Deposits - savings,BS,Deposits,Liability,3
+2030,Deposits - term,BS,Deposits,Liability,3
+4010,Interest income - loans,PL,Interest income,Income,1
+4020,Interest income - treasury,PL,Interest income,Income,1
+5010,Interest expense - current accounts,PL,Interest expense,Interest expense,2
+5020,Interest expense - savings,PL,Interest expense,Interest expense,2
+5030,Interest expense - term deposits,PL,Interest expense,Interest expense,2
+4110,Account maintenance fees,PL,Fee and commission income,Income,3
+4120,Card and e-channel fees,PL,Fee and commission income,Income,3
+4130,Loan processing fees,PL,Fee and commission income,Income,3
+4210,FX and other income,PL,Other operating income,Income,4
+6010,Salaries and wages,PL,Staff costs,Operating expense,5
+6020,Staff benefits,PL,Staff costs,Operating expense,5
+6110,Rent and lease,PL,Premises,Operating expense,6
+6120,Utilities and maintenance,PL,Premises,Operating expense,6
+6210,IT systems and licences,PL,Technology,Operating expense,7
+6310,Marketing,PL,Marketing,Operating expense,8
+6410,Administration and other,PL,Other operating expenses,Operating expense,9
+7010,Loan impairment charge,PL,Impairment,Impairment,10
